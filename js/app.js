@@ -1,6 +1,7 @@
 import * as D from "./datos.js";
 import { CATEGORIAS, CAT, detectarCategoria, interpretar, normalizar } from "./categorias.js";
 import { USUARIOS } from "./firebase-config.js";
+const colorNombre = (n) => USUARIOS.find((u) => u.nombre === n)?.color || D.colorDe(n);
 
 // ------------------------------------------------------------------ estado
 const S = {
@@ -125,9 +126,7 @@ function vistaSinConfig() {
 }
 
 // ------------------------------------------------------------------ pantalla: inicio de sesión
-function vistaLogin(error = "", elegido = null) {
-  const visibles = USUARIOS.filter((u) => !u.oculto || S.pantalla || elegido === u.id);
-  const u = USUARIOS.find((x) => x.id === elegido);
+function vistaLogin(error = "", correo = "") {
   app.innerHTML = `
   <div class="login">
     <div class="login-top">
@@ -135,40 +134,28 @@ function vistaLogin(error = "", elegido = null) {
       <h1>La compra</h1>
       <p class="mute">La lista de casa, siempre al día.</p>
     </div>
-    <div class="quien ${u ? "elegido" : ""}">
-      <p class="eyebrow">${u ? "Hola" : "¿Quién eres?"}</p>
-      <div class="personas">
-        ${visibles.map((p) => `
-          <button class="persona ${p.id === elegido ? "on" : ""}" data-persona="${p.id}" style="--c:${p.color}">
-            ${avatar(p.nombre, p.color, "xl")}<span>${esc(p.nombre)}</span>
-          </button>`).join("")}
-      </div>
-      ${u ? `
-      <form class="clave" autocomplete="on">
-        <input type="email" name="username" value="${esc(u.email)}" autocomplete="username" hidden>
-        <input id="clave" type="password" name="password" placeholder="Contraseña" autocomplete="current-password" required>
-        <button class="btn primario" type="submit">Entrar</button>
-      </form>` : ""}
+    <form class="clave" id="fLogin" autocomplete="on">
+      <input id="correo" type="email" name="username" placeholder="Correo" autocomplete="username" inputmode="email"
+             autocapitalize="off" spellcheck="false" value="${esc(correo)}" required>
+      <input id="clave" type="password" name="password" placeholder="Contraseña" autocomplete="current-password" required>
+      <button class="btn primario" type="submit">Entrar</button>
       <p class="error">${esc(error)}</p>
-      ${!u && !S.pantalla ? `<button class="enlace" data-persona="servidor">Entrar como pantalla de casa</button>` : ""}
-    </div>
+    </form>
   </div>`;
-  app.querySelectorAll("[data-persona]").forEach((b) => b.onclick = () => vistaLogin("", b.dataset.persona));
-  const f = $(".clave");
-  if (f) {
-    setTimeout(() => $("#clave")?.focus(), 50);
-    f.onsubmit = async (ev) => {
-      ev.preventDefault();
-      const btn = f.querySelector("button"); btn.disabled = true; btn.textContent = "Entrando…";
-      try { await D.entrar(elegido, $("#clave").value); }
-      catch (e) { vistaLogin(mensajeError(e), elegido); }
-    };
-  }
+  setTimeout(() => (correo ? $("#clave") : $("#correo"))?.focus(), 50);
+  $("#fLogin").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const btn = ev.target.querySelector("button"); btn.disabled = true; btn.textContent = "Entrando…";
+    const c = $("#correo").value.trim();
+    try { await D.entrar(c, $("#clave").value); }
+    catch (e) { vistaLogin(mensajeError(e), c); }
+  };
 }
 function mensajeError(e) {
   const c = e?.code || "";
   if (/wrong-password|invalid-credential|invalid-login/.test(c)) return "Contraseña incorrecta.";
   if (/user-not-found/.test(c)) return "Ese usuario no existe en Firebase todavía.";
+  if (/invalid-email/.test(c)) return "Ese correo no es válido.";
   if (/too-many-requests/.test(c)) return "Demasiados intentos. Espera un poco.";
   if (/network/.test(c)) return "Sin conexión.";
   if (/permission/.test(c)) return "Sin permiso: revisa las reglas de Firestore.";
@@ -312,7 +299,7 @@ function pintar() {
 function htmlFila(a) {
   const c = CAT[a.categoria] || CAT.otros;
   const nuevo = S.cargado && S.vistos.size && !S.vistos.has(a.id);
-  const autor = USUARIOS.find((u) => u.id === a.creadoPorId);
+  const autor = a.creadoPor ? { color: colorNombre(a.creadoPor) } : null;
   const meta = a.estado === "comprado"
     ? `${esc(a.compradoPor || "")} lo cogió · ${hace(a.compradoEn)}`
     : `${esc(a.creadoPor || "")} · ${hace(a.creadoEn)}`;
@@ -394,7 +381,7 @@ function htmlHistorial() {
     : f === "comprado" ? (e.tipo === "comprado" || e.tipo === "compra")
     : e.tipo === f);
   let h = `<div class="filtros">${FILTROS.map(([k, t]) => `<button class="filtro ${f === k ? "on" : ""}" data-filtro="${k}">${t}</button>`).join("")}
-    ${personas.map((p) => { const u = USUARIOS.find((x) => x.nombre === p); return `<button class="filtro ${f === "@" + p ? "on" : ""}" data-filtro="@${esc(p)}">${avatar(p, u?.color || "#8a8f98", "xs")}${esc(p)}</button>`; }).join("")}
+    ${personas.map((p) => `<button class="filtro ${f === "@" + p ? "on" : ""}" data-filtro="@${esc(p)}">${avatar(p, colorNombre(p), "xs")}${esc(p)}</button>`).join("")}
   </div>`;
   if (!lista.length) return h + `<div class="vacio"><div class="vacio-ico">${ICO.reloj}</div><h2>Sin movimientos</h2><p class="mute">Aquí verás quién añade, compra o quita cosas.</p></div>`;
   let dia = "";
@@ -403,7 +390,7 @@ function htmlHistorial() {
     const d = etiquetaDia(e.cuando || Date.now());
     if (d !== dia) { dia = d; h += `<li class="hist-dia">${d}</li>`; }
     const t = TIPOS[e.tipo] || { verbo: e.tipo, clase: "", ico: ICO.reloj };
-    const u = USUARIOS.find((x) => x.nombre === e.quien);
+    const u = { color: colorNombre(e.quien) };
     const c = CAT[e.categoria] || null;
     const reAnadir = (e.tipo === "eliminado" || e.tipo === "comprado") && !S.articulos.some((a) => normalizar(a.nombre) === normalizar(e.articulo));
     h += `<li class="ev ${t.clase}">
@@ -433,7 +420,7 @@ function htmlLateral(pend) {
     <h3 class="lat-tit">Últimos movimientos</h3>
     <ol class="lat-ev">${ult.map((e) => {
       const t = TIPOS[e.tipo] || { verbo: e.tipo, clase: "" };
-      const u = USUARIOS.find((x) => x.nombre === e.quien);
+      const u = { color: colorNombre(e.quien) };
       return `<li class="${t.clase}"><span class="ev-ico">${t.ico || ""}</span><p><span class="ev-quien" style="--c:${u?.color || "#8a8f98"}">${esc(e.quien)}</span> ${t.verbo} <b>${esc(e.articulo)}</b><time>${hace(e.cuando)}</time></p></li>`;
     }).join("")}</ol>`;
 }

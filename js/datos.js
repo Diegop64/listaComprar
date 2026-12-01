@@ -9,12 +9,20 @@ let fb = null, auth = null, fs = null;
 let usuarioActual = null;
 const oyentesSesion = new Set();
 
+const PALETA = ["#4f8cff", "#e0679b", "#3fae7a", "#e08a3c", "#9a6be0", "#2fb3c4", "#d4553f", "#b59a2a"];
+export function colorDe(texto) {
+  let h = 0; for (const c of String(texto || "")) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return PALETA[h % PALETA.length];
+}
+// Nombre que se ve en la lista: el de USUARIOS si el correo está ahí; si no, lo que va antes de la @
 export function usuarioPorEmail(email) {
   const e = (email || "").toLowerCase();
   const u = USUARIOS.find((x) => x.email.toLowerCase() === e);
   if (u) return u;
-  const id = e.split("@")[0] || "alguien";
-  return { id, nombre: id.charAt(0).toUpperCase() + id.slice(1), email: e, color: "#8a8f98" };
+  const base = (e.split("@")[0] || "alguien").split(/[._+-]/)[0];
+  const id = base || "alguien";
+  const nombre = id.charAt(0).toUpperCase() + id.slice(1);
+  return { id, nombre, email: e, color: colorDe(nombre) };
 }
 export const usuarioPorId = (id) => USUARIOS.find((u) => u.id === id) || { id, nombre: id ? id[0].toUpperCase() + id.slice(1) : "?", color: "#8a8f98" };
 export const yo = () => usuarioActual;
@@ -48,11 +56,12 @@ export async function iniciar() {
   });
 }
 
-export async function entrar(usuarioId, clave) {
-  const u = USUARIOS.find((x) => x.id === usuarioId);
-  if (!u) throw new Error("Usuario desconocido");
-  if (DEMO) return demo.entrar(u);
-  await fb.signInWithEmailAndPassword(auth, u.email, clave);
+// Acepta un correo o un id de USUARIOS (p. ej. "servidor")
+export async function entrar(correoOId, clave) {
+  const conocido = USUARIOS.find((x) => x.id === correoOId);
+  const email = String(conocido ? conocido.email : correoOId).trim();
+  if (DEMO) return demo.entrar(usuarioPorEmail(email));
+  await fb.signInWithEmailAndPassword(auth, email, clave);
 }
 export async function salir() {
   if (DEMO) return demo.salir();
@@ -187,11 +196,11 @@ const demo = {
     try { this.datos = JSON.parse(localStorage.getItem("lista-demo")) || null; } catch { this.datos = null; }
     if (!this.datos) this.datos = semilla();
     let u = null; try { u = localStorage.getItem("lista-demo-user"); } catch {}
-    usuarioActual = u ? usuarioPorId(u) : null;
+    usuarioActual = u ? usuarioPorEmail(u) : null;
     setTimeout(avisarSesion);
     addEventListener("storage", (e) => { if (e.key === "lista-demo") { this.datos = JSON.parse(e.newValue); this.emitir(); } });
   },
-  entrar(u) { usuarioActual = u; try { localStorage.setItem("lista-demo-user", u.id); } catch {} avisarSesion(); },
+  entrar(u) { usuarioActual = u; try { localStorage.setItem("lista-demo-user", u.email); } catch {} avisarSesion(); },
   salir() { usuarioActual = null; try { localStorage.removeItem("lista-demo-user"); } catch {} avisarSesion(); },
   suscribir(col, cb) { const f = () => cb(col === "historial" ? [...this.datos.historial].sort((a, b) => b.cuando - a.cuando) : [...this.datos.articulos]); this.oyentes[col].add(f); f(); return () => this.oyentes[col].delete(f); },
   emitir() { try { localStorage.setItem("lista-demo", JSON.stringify(this.datos)); } catch {} for (const s of Object.values(this.oyentes)) s.forEach((f) => f()); },
