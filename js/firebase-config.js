@@ -5,12 +5,12 @@
 //
 // Cópialos de: Firebase Console → ⚙ Configuración del proyecto → General → Tus apps → app web → Config.
 export const FIREBASE_CONFIG = {
-  apiKey: "PEGA_AQUI_TU_API_KEY",
+  apiKey: "AIzaSyDzFFLIhp3rI2EP37zHkDiDX1i4c9LzmkM",
   authDomain: "listacompra-6e108.firebaseapp.com",
   projectId: "listacompra-6e108",
   storageBucket: "listacompra-6e108.firebasestorage.app",
   messagingSenderId: "450642184477",
-  appId: "PEGA_AQUI"
+  appId: "1:450642184477:web:58d499eb78bc4657ec39f4"
 };
 
 // Base de datos de Firestore. "(default)" es la normal; si al crearla le pusiste otro
