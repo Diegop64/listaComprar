@@ -9,7 +9,7 @@ let fb = null, auth = null, fs = null;
 let usuarioActual = null;
 const oyentesSesion = new Set();
 
-const PALETA = ["#4f8cff", "#e0679b", "#3fae7a", "#e08a3c", "#9a6be0", "#2fb3c4", "#d4553f", "#b59a2a"];
+const PALETA = ["#7fa7e0", "#e48aae", "#6dbf95", "#e0a46a", "#a58fe6", "#5fbcc9", "#e08b8b", "#c9a95c"];
 export function colorDe(texto) {
   let h = 0; for (const c of String(texto || "")) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return PALETA[h % PALETA.length];

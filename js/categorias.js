@@ -1,17 +1,17 @@
 // Categorías (en el orden típico de un recorrido por el súper) y detección automática por palabras.
 
 export const CATEGORIAS = [
-  { id: "fruta",     nombre: "Fruta y verdura",   icono: "🥬", tono: "#5bbf6a" },
-  { id: "panaderia", nombre: "Panadería",          icono: "🥖", tono: "#d9a05b" },
-  { id: "carne",     nombre: "Carne y pescado",    icono: "🥩", tono: "#e06c5a" },
-  { id: "lacteos",   nombre: "Lácteos y huevos",   icono: "🥛", tono: "#8fb8e8" },
-  { id: "despensa",  nombre: "Despensa",           icono: "🥫", tono: "#d98c4a" },
-  { id: "desayuno",  nombre: "Desayuno y dulces",  icono: "🍪", tono: "#c58a63" },
-  { id: "congelados",nombre: "Congelados",         icono: "🧊", tono: "#6fc4d6" },
-  { id: "bebidas",   nombre: "Bebidas",            icono: "🧃", tono: "#e3b341" },
-  { id: "limpieza",  nombre: "Limpieza y hogar",   icono: "🧽", tono: "#8f8ce0" },
-  { id: "higiene",   nombre: "Higiene",            icono: "🧴", tono: "#c98fd6" },
-  { id: "otros",     nombre: "Otros",              icono: "🛒", tono: "#9aa0a6" },
+  { id: "fruta",     nombre: "Fruta y verdura",   icono: "🥬", tono: "#8fd3a0" },
+  { id: "panaderia", nombre: "Panadería",          icono: "🥖", tono: "#f2c27e" },
+  { id: "carne",     nombre: "Carne y pescado",    icono: "🥩", tono: "#f2a0a0" },
+  { id: "lacteos",   nombre: "Lácteos y huevos",   icono: "🥛", tono: "#9ccbf0" },
+  { id: "despensa",  nombre: "Despensa",           icono: "🥫", tono: "#f4b183" },
+  { id: "desayuno",  nombre: "Desayuno y dulces",  icono: "🍪", tono: "#d8b394" },
+  { id: "congelados",nombre: "Congelados",         icono: "🧊", tono: "#93dbe6" },
+  { id: "bebidas",   nombre: "Bebidas",            icono: "🧃", tono: "#ecd37a" },
+  { id: "limpieza",  nombre: "Limpieza y hogar",   icono: "🧽", tono: "#b9adf2" },
+  { id: "higiene",   nombre: "Higiene",            icono: "🧴", tono: "#f1acd3" },
+  { id: "otros",     nombre: "Otros",              icono: "🛒", tono: "#c3bfd3" },
 ];
 
 export const CAT = Object.fromEntries(CATEGORIAS.map((c, i) => [c.id, { ...c, orden: i }]));

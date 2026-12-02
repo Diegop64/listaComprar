@@ -186,6 +186,7 @@ function montar() {
     <main id="contenido" class="contenido"></main>
     ${S.pantalla ? `<aside id="lateral" class="lateral"></aside>` : ""}
     <form class="compositor" id="compositor" autocomplete="off">
+      <div id="carro"></div>
       <div class="sugerencias" id="sugs"></div>
       <div class="caja">
         <button type="button" class="cat-chip" id="catChip" aria-label="Categoría"></button>
@@ -278,7 +279,7 @@ function pintar() {
   const comp = S.articulos.filter((a) => a.estado === "comprado");
   $("#resumen").innerHTML = !S.cargado ? "Cargando…" : pend.length
     ? `<b>${pend.length}</b> por comprar${comp.length ? ` · <b>${comp.length}</b> en el carro` : ""}`
-    : comp.length ? `Todo en el carro · <b>${comp.length}</b>` : "Nada pendiente";
+    : comp.length ? `Todo en el carro` : "Nada pendiente";
   $("#red").classList.toggle("on", S.sinConexion);
   app.querySelectorAll("[data-vista]").forEach((b) => b.setAttribute("aria-selected", b.dataset.vista === S.vista));
   $(".segmento").dataset.sel = S.vista;
@@ -286,8 +287,11 @@ function pintar() {
   const cont = $("#contenido");
   if (S.vista === "lista" || S.pantalla) cont.innerHTML = htmlLista(pend, comp);
   else cont.innerHTML = htmlHistorial();
-  if (S.pantalla) $("#lateral").innerHTML = htmlLateral(pend);
+  if (S.pantalla) $("#lateral").innerHTML = htmlLateral(pend) + htmlBarraCarro(comp, S.articulos.length);
+  else $("#carro").innerHTML = S.vista === "lista" ? htmlBarraCarro(comp, S.articulos.length) : "";
+  $(".shell").classList.toggle("con-carro", !!comp.length && S.vista === "lista");
   enlazar(cont);
+  enlazar(S.pantalla ? $("#lateral") : $("#carro"));
   if (S.resaltar) {
     const el = cont.querySelector(`[data-id="${S.resaltar}"]`);
     if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); el.classList.add("resaltado"); }
@@ -319,37 +323,30 @@ function htmlFila(a) {
 
 function htmlLista(pend, comp) {
   if (!S.cargado) return `<div class="vacio"><div class="girando"></div></div>`;
+  // Lo marcado se queda en su sitio (tachado, al final de su grupo) hasta «Finalizar compra»
   const grupos = {};
-  for (const a of pend) (grupos[a.categoria in CAT ? a.categoria : "otros"] ||= []).push(a);
+  for (const a of S.articulos) (grupos[a.categoria in CAT ? a.categoria : "otros"] ||= []).push(a);
   const orden = Object.keys(grupos).sort((a, b) => CAT[a].orden - CAT[b].orden);
   let h = "";
   const bloques = [];                       // [html, peso] para repartir en columnas (modo pantalla)
-  if (!pend.length) {
+  if (!S.articulos.length) {
     h += `<div class="vacio">
-      <div class="vacio-ico">${comp.length ? ICO.carro : ICO.bolsa}</div>
-      <h2>${comp.length ? "¡Todo en el carro!" : "La lista está vacía"}</h2>
-      <p class="mute">${comp.length ? "Cuando acabes, pulsa «Terminar compra»." : "Escribe abajo lo que falte en casa."}</p>
+      <div class="vacio-ico">${ICO.bolsa}</div>
+      <h2>La lista está vacía</h2>
+      <p class="mute">Escribe abajo lo que falte en casa.</p>
     </div>`;
+  } else if (!pend.length && !S.pantalla) {
+    h += `<div class="todo-listo">${ICO.check}<div><b>¡Lo tenéis todo!</b><span>Pulsa «Finalizar compra» cuando acabéis.</span></div></div>`;
   }
   for (const k of orden) {
     const c = CAT[k];
-    const items = grupos[k].sort((a, b) => (a.creadoEn || 0) - (b.creadoEn || 0));
-    bloques.push([`<section class="grupo" style="--tono:${c.tono}">
-      <h3 class="grupo-tit"><span class="grupo-ico">${c.icono}</span>${c.nombre}<span class="grupo-n">${items.length}</span></h3>
+    const items = grupos[k].sort((a, b) => ((a.estado === "comprado") - (b.estado === "comprado")) || (a.creadoEn || 0) - (b.creadoEn || 0));
+    const quedan = items.filter((a) => a.estado !== "comprado").length;
+    bloques.push([`<section class="grupo ${quedan ? "" : "completo"}" style="--tono:${c.tono}">
+      <h3 class="grupo-tit"><span class="grupo-ico">${c.icono}</span>${c.nombre}
+        <span class="grupo-n">${quedan ? quedan : ICO.check}</span></h3>
       <ul class="filas">${items.map(htmlFila).join("")}</ul>
     </section>`, items.length + 1.2 + items.filter((x) => x.nota).length * 0.4]);
-  }
-  if (comp.length) {
-    const items = comp.sort((a, b) => (b.compradoEn || 0) - (a.compradoEn || 0));
-    bloques.push([`<section class="carro ${S.carroAbierto || S.pantalla ? "abierto" : ""}">
-      <button class="carro-cab" data-carro>
-        <span class="carro-ico">${ICO.carro}</span>
-        <span>En el carro <b>${comp.length}</b></span>
-        <span class="carro-flecha">${ICO.flecha}</span>
-      </button>
-      <ul class="filas">${items.map(htmlFila).join("")}</ul>
-      <button class="btn terminar" data-terminar>${ICO.bolsa} Terminar compra</button>
-    </section>`, items.length + 2.5]);
   }
   if (S.pantalla && bloques.length) {
     // reparte las categorías en columnas equilibradas (como un tablón)
@@ -361,6 +358,20 @@ function htmlLista(pend, comp) {
   return h + bloques.map((b) => b[0]).join("") + `<div class="relleno"></div>`;
 }
 
+// Barra «en el carro» con el botón de finalizar (aparece al marcar algo)
+function htmlBarraCarro(comp, total) {
+  if (!comp.length) return "";
+  const pct = Math.round((comp.length / Math.max(1, total)) * 100);
+  return `<div class="barra-carro">
+    <div class="bc-info">
+      <span class="bc-ico">${ICO.carro}</span>
+      <div><b>${comp.length} de ${total}</b><span>en el carro</span></div>
+    </div>
+    <div class="bc-progreso"><i style="width:${pct}%"></i></div>
+    <button class="bc-fin" data-terminar>Finalizar compra</button>
+  </div>`;
+}
+
 const TIPOS = {
   "añadido":    { verbo: "añadió",      clase: "t-add",  ico: ICO.plus },
   "comprado":   { verbo: "compró",      clase: "t-ok",   ico: ICO.check },
@@ -368,7 +379,7 @@ const TIPOS = {
   "eliminado":  { verbo: "quitó",       clase: "t-del",  ico: ICO.basura },
   "editado":    { verbo: "cambió",      clase: "t-edit", ico: ICO.lapiz },
   "restaurado": { verbo: "recuperó",    clase: "t-undo", ico: ICO.deshacer },
-  "compra":     { verbo: "terminó la compra:", clase: "t-buy", ico: ICO.bolsa },
+  "compra":     { verbo: "finalizó la compra:", clase: "t-buy", ico: ICO.bolsa },
 };
 const FILTROS = [["todo", "Todo"], ["añadido", "Añadidos"], ["comprado", "Comprados"], ["eliminado", "Quitados"]];
 
@@ -429,16 +440,22 @@ function htmlLateral(pend) {
 function articulo(id) { return S.articulos.find((a) => a.id === id); }
 
 function enlazar(cont) {
+  if (!cont) return;
   cont.querySelectorAll(".fila").forEach((li) => {
     const a = articulo(li.dataset.id); if (!a) return;
     li.querySelector("[data-alternar]").onclick = () => {
-      li.classList.add(a.estado === "comprado" ? "saliendo-arriba" : "marcando");
-      setTimeout(() => D.alternar(a), a.estado === "comprado" ? 120 : 380);
+      const marcar = a.estado !== "comprado";
+      li.classList.add(marcar ? "marcando" : "desmarcando");
+      setTimeout(() => {
+        D.alternar(a);
+        if (marcar) toast(`<b>${esc(a.nombre)}</b> al carro`, "Deshacer", () => {
+          const ahora = articulo(a.id); if (ahora && ahora.estado === "comprado") D.alternar(ahora);
+        });
+      }, marcar ? 280 : 60);
     };
     li.querySelector("[data-editar]").onclick = () => hojaEditar(a);
     deslizar(li, () => borrarConDeshacer(a));
   });
-  cont.querySelector("[data-carro]")?.addEventListener("click", () => { S.carroAbierto = !S.carroAbierto; pintar(); });
   cont.querySelector("[data-terminar]")?.addEventListener("click", terminar);
   cont.querySelectorAll("[data-filtro]").forEach((b) => b.onclick = () => { S.filtroHist = b.dataset.filtro; pintar(); });
   cont.querySelectorAll("[data-readd]").forEach((b) => b.onclick = () => {
@@ -490,14 +507,14 @@ function terminar() {
   const pend = S.articulos.filter((a) => a.estado !== "comprado");
   hoja(`
     <div class="hoja-ico verde">${ICO.bolsa}</div>
-    <h2>¿Terminar la compra?</h2>
-    <p class="mute">Se quitarán de la lista las <b>${comp.length}</b> cosas del carro y quedará guardado en el historial.
-      ${pend.length ? `<br>Las <b>${pend.length}</b> que no habéis cogido se quedan para la próxima.` : ""}</p>
+    <h2>¿Finalizar la compra?</h2>
+    <p class="mute">Se quitarán de la lista las <b>${comp.length}</b> cosas marcadas y quedará guardado en el historial.
+      ${pend.length ? `<br>Las <b>${pend.length}</b> sin marcar se quedan en la lista para la próxima.` : ""}</p>
     <div class="hoja-botones">
       <button class="btn" data-cerrar>Ahora no</button>
-      <button class="btn primario" id="ok">Terminar</button>
+      <button class="btn primario" id="ok">Finalizar</button>
     </div>`, (h) => {
-    $("#ok", h).onclick = () => { D.terminarCompra(comp); cerrarHoja(); S.carroAbierto = false; toast("Compra terminada 🎉"); };
+    $("#ok", h).onclick = () => { D.terminarCompra(comp); cerrarHoja(); S.carroAbierto = false; toast("Compra finalizada 🎉"); };
   });
 }
 
