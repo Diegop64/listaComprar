@@ -30,6 +30,9 @@ function leerRuta() {
   S.pantalla = partes[0] === "pantalla";
   document.documentElement.classList.toggle("modo-pantalla", S.pantalla);
   const kv = Object.fromEntries(partes.slice(1).map((p) => p.split("=")));
+  // ;z=1.4 -> letra y todo lo demás más grande (lo usa el kiosko con su ajuste de tamaño)
+  const z = parseFloat(kv.z);
+  if (z > 0.5 && z <= 3) { document.documentElement.style.setProperty("--z", z); document.documentElement.classList.add("con-zoom"); }
   return kv;
 }
 
@@ -287,7 +290,7 @@ function pintar() {
   const cont = $("#contenido");
   if (S.vista === "lista" || S.pantalla) cont.innerHTML = htmlLista(pend, comp);
   else cont.innerHTML = htmlHistorial();
-  if (S.pantalla) $("#lateral").innerHTML = htmlLateral(pend) + htmlBarraCarro(comp, S.articulos.length);
+  if (S.pantalla) $("#lateral").innerHTML = htmlLateral(pend, htmlBarraCarro(comp, S.articulos.length));
   else $("#carro").innerHTML = S.vista === "lista" ? htmlBarraCarro(comp, S.articulos.length) : "";
   $(".shell").classList.toggle("con-carro", !!comp.length && S.vista === "lista");
   enlazar(cont);
@@ -421,13 +424,14 @@ function htmlHistorial() {
   return h + `</ol><div class="relleno"></div>`;
 }
 
-function htmlLateral(pend) {
+function htmlLateral(pend, barra = "") {
   const ult = S.historial.slice(0, 9);
   const ahora = new Date();
   return `
     <div class="lat-reloj">${ahora.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}
       <small>${(t => t[0].toUpperCase() + t.slice(1))(ahora.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }))}</small></div>
     <div class="lat-num"><b>${pend.length}</b><span>${pend.length === 1 ? "cosa por comprar" : "cosas por comprar"}</span></div>
+    ${barra}
     <h3 class="lat-tit">Últimos movimientos</h3>
     <ol class="lat-ev">${ult.map((e) => {
       const t = TIPOS[e.tipo] || { verbo: e.tipo, clase: "" };
@@ -603,6 +607,22 @@ addEventListener("error-datos", (e) => {
   toast(/permission/.test(c) ? "Sin permiso para guardar (reglas de Firestore)" : "No se pudo guardar el cambio");
   console.error(e.detail);
 });
+// iPhone: el teclado tapa lo que está pegado abajo (la app instalada no se encoge al abrirlo).
+// Con visualViewport sabemos cuánto ocupa el teclado y subimos la barra de escribir justo encima.
+function ajustarTeclado() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+  document.documentElement.style.setProperty("--kb", kb + "px");
+  document.documentElement.classList.toggle("teclado", kb > 80);
+}
+if (window.visualViewport) {
+  visualViewport.addEventListener("resize", ajustarTeclado);
+  visualViewport.addEventListener("scroll", ajustarTeclado);
+}
+document.addEventListener("focusin", () => setTimeout(ajustarTeclado, 60));
+document.addEventListener("focusout", () => setTimeout(ajustarTeclado, 120));
+
 addEventListener("online", () => { S.sinConexion = false; pintar(); });
 addEventListener("offline", () => { S.sinConexion = true; pintar(); });
 
@@ -619,12 +639,12 @@ async function arrancar() {
     if (!u) {
       if (intentoAuto) {                      // autologin del kiosko: #pantalla;u=servidor;k=clave
         intentoAuto = false;
-        history.replaceState(null, "", location.pathname + location.search + "#pantalla");
+        history.replaceState(null, "", location.pathname + location.search + "#pantalla" + (params.z ? ";z=" + params.z : ""));
         try { await D.entrar(params.u, params.k); return; } catch (e) { vistaLogin(mensajeError(e), params.u); return; }
       }
       vistaLogin(); return;
     }
-    if (params.k) history.replaceState(null, "", location.pathname + location.search + (S.pantalla ? "#pantalla" : ""));
+    if (params.k) history.replaceState(null, "", location.pathname + location.search + (S.pantalla ? "#pantalla" + (params.z ? ";z=" + params.z : "") : ""));
     S.cargado = false; S.vistos = new Set();
     montar(); pintar();
     const alError = (e) => { console.error(e); toast(/permission/.test(e?.code || "") ? "Sin permiso para leer: revisa las reglas de Firestore" : "Error al leer la lista"); };

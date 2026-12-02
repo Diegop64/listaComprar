@@ -155,7 +155,7 @@ h1,h2,h3{font-family:var(--round);margin:0;letter-spacing:-.01em}
 .todo-listo>svg{font-size:26px;stroke-width:2.6;flex:none}
 .todo-listo div{display:flex;flex-direction:column} .todo-listo b{font:700 16px var(--round)} .todo-listo span{font-size:13px;opacity:.85;color:var(--ink)}
 .shell.con-carro .relleno{height:calc(210px + var(--sab))}
-html.modo-pantalla .lateral .barra-carro{margin:10px 0 0;flex-wrap:wrap;padding:10px}
+html.modo-pantalla .lateral .barra-carro{margin:0 0 14px;flex-wrap:wrap;padding:10px;flex:none}
 html.modo-pantalla .lateral .bc-fin{width:100%;margin:2px 0 4px}
 
 /* ---------- vacío ---------- */
@@ -319,3 +319,13 @@ html.modo-pantalla #toast{bottom:16px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 body:has(.shell.con-carro) #toast{bottom:calc(150px + var(--sab))}
 html.modo-pantalla body #toast{bottom:16px}
+
+/* tamaño ajustable desde el kiosko (#pantalla;z=1.4) */
+html.con-zoom body{zoom:var(--z,1)}
+html.con-zoom.modo-pantalla .shell{height:calc(100vh / var(--z,1))}
+
+/* teclado abierto (iPhone): la barra de escribir se coloca justo encima del teclado */
+.compositor{bottom:var(--kb,0px);transition:bottom .12s ease-out}
+html.teclado .compositor{padding-bottom:8px}
+html.teclado #toast{bottom:calc(var(--kb,0px) + 84px)}
+html.teclado .relleno{height:calc(var(--kb,0px) + 160px)}

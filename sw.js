@@ -2,7 +2,7 @@
  * La app (html, css, js) se guarda para abrir al instante y sin conexión; los datos los lleva
  * Firestore con su propia caché. Al cambiar cualquier archivo, sube VERSION para que los
  * móviles descarguen la nueva. */
-const VERSION = 'v6';
+const VERSION = 'v8';
 const CACHE = `lacompra-${VERSION}`;
 const SHELL = ['./', 'index.html', 'manifest.json', 'css/app.css', 'js/app.js', 'js/datos.js', 'js/categorias.js',
   'js/firebase-config.js', 'vendor/firebase.js', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
